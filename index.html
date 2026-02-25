@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplikasi Pengecekan Jaringan Labs & Kelas</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Icon (FontAwesome) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            background-color: #f8f9fa;
+        }
+        .card {
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            border: none;
+        }
+        .status-ok {
+            color: #198754;
+            font-weight: bold;
+        }
+        .status-bad {
+            color: #dc3545;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<div id="app" class="py-4">
+    <div class="container">
+        
+        <!-- Header -->
+        <div class="text-center mb-4">
+            <h2 class="fw-bold text-primary"><i class="fa-solid fa-network-wired"></i> Pengecekkan Jaringan</h2>
+            <p class="text-muted">Asesmen Sumatif Akhir Jenjang - Lab Komputer & Ruang Kelas</p>
+        </div>
+
+        <div class="row">
+            <!-- Form Input (CRUD: Create & Update) -->
+            <div class="col-lg-4 mb-4">
+                <div class="card">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="mb-0"><i class="fa-solid fa-pen-to-square"></i> {{ editMode ? 'Update Data' : 'Input Pengecekkan' }}</h5>
+                    </div>
+                    <div class="card-body">
+                        <form @submit.prevent="saveData">
+                            <div class="mb-3">
+                                <label class="form-label">Nama Ruang</label>
+                                <select class="form-select" v-model="form.ruang" required>
+                                    <option value="" disabled selected>Pilih Ruang...</option>
+                                    <optgroup label="Laboratorium">
+                                        <option v-for="lab in labList" :value="lab">{{ lab }}</option>
+                                    </optgroup>
+                                    <optgroup label="Ruang Kelas">
+                                        <option v-for="kelas in kelasList" :value="kelas">{{ kelas }}</option>
+                                    </optgroup>
+                                </select>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Tipe Jaringan</label>
+                                <select class="form-select" v-model="form.tipe" required>
+                                    <option value="Wifi/AP">Wifi / Access Point</option>
+                                    <option value="LAN Cable">Kabel LAN (Ethernet)</option>
+                                </select>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Status</label>
+                                <select class="form-select" v-model="form.status" required>
+                                    <option value="Baik">Baik / Terkoneksi</option>
+                                    <option value="Bermasalah">Bermasalah / Error</option>
+                                </select>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Keterangan</label>
+                                <input type="text" class="form-control" v-model="form.keterangan" placeholder="Contoh: Sinyal kuat, IP konflik, dll">
+                            </div>
+
+                            <div class="d-grid gap-2">
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="fa-solid fa-save"></i> {{ editMode ? 'Perbarui' : 'Simpan' }}
+                                </button>
+                                <button type="button" class="btn btn-secondary" v-if="editMode" @click="resetForm">
+                                    Batal Edit
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tabel Data (CRUD: Read, Delete) -->
+            <div class="col-lg-8">
+                <div class="card">
+                    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">Data Pengecekkan</h5>
+                        <button @click="clearAll" class="btn btn-sm btn-danger"><i class="fa-solid fa-trash"></i> Hapus Semua</button>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover table-striped mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Ruang</th>
+                                        <th>Tipe</th>
+                                        <th>Status</th>
+                                        <th>Ket.</th>
+                                        <th>Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr v-if="checks.length === 0">
+                                        <td colspan="5" class="text-center text-muted py-4">Belum ada data pengecekan.</td>
+                                    </tr>
+                                    <tr v-for="(item, index) in checks" :key="item.id">
+                                        <td>{{ item.ruang }}</td>
+                                        <td>
+                                            <span v-if="item.tipe === 'Wifi/AP'" class="badge bg-info text-dark"><i class="fa-solid fa-wifi"></i> Wifi</span>
+                                            <span v-else class="badge bg-secondary"><i class="fa-solid fa-ethernet"></i> LAN</span>
+                                        </td>
+                                        <td>
+                                            <span :class="item.status === 'Baik' ? 'status-ok' : 'status-bad'">
+                                                {{ item.status }}
+                                            </span>
+                                        </td>
+                                        <td>{{ item.keterangan || '-' }}</td>
+                                        <td>
+                                            <button @click="editData(index)" class="btn btn-sm btn-warning me-1" title="Edit">
+                                                <i class="fa-solid fa-pen"></i>
+                                            </button>
+                                            <button @click="deleteData(index)" class="btn btn-sm btn-danger" title="Hapus">
+                                                <i class="fa-solid fa-trash"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Vue.js 3 CDN -->
+<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+
+<script>
+    const { createApp } = Vue;
+
+    createApp({
+        data() {
+            return {
+                // List Ruangan sesuai request
+                labList: [
+                    'Lab DKV-Lab PPLG', 
+                    'Lab TJKT', 
+                    'Lab PM', 
+                    'Lab Informatika', 
+                    'Lab MPLB'
+                ],
+                kelasList: [
+                    'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 
+                    'R7', 'R8', 'R9', 'R10', 'R11', 'R12'
+                ],
+                // Data Form
+                form: {
+                    ruang: '',
+                    tipe: 'Wifi/AP',
+                    status: 'Baik',
+                    keterangan: ''
+                },
+                // Data Tabel
+                checks: [],
+                editMode: false,
+                editIndex: null
+            }
+        },
+        mounted() {
+            // Load data dari LocalStorage saat halaman dibuka
+            const savedData = localStorage.getItem('networkChecks');
+            if (savedData) {
+                this.checks = JSON.parse(savedData);
+            }
+        },
+        methods: {
+            saveData() {
+                if (this.editMode) {
+                    // Update Data
+                    this.checks[this.editIndex] = { ...this.form };
+                    this.editMode = false;
+                    this.editIndex = null;
+                } else {
+                    // Tambah Data Baru
+                    const newData = {
+                        id: Date.now(), // Unique ID sederhana
+                        ...this.form
+                    };
+                    this.checks.push(newData);
+                }
+                
+                this.saveToLocalStorage();
+                this.resetForm();
+            },
+            editData(index) {
+                this.editMode = true;
+                this.editIndex = index;
+                // Masukkan data ke form
+                this.form = { ...this.checks[index] };
+            },
+            deleteData(index) {
+                if(confirm('Yakin ingin menghapus data ini?')) {
+                    this.checks.splice(index, 1);
+                    this.saveToLocalStorage();
+                }
+            },
+            clearAll() {
+                if(confirm('Hapus semua data? Data tidak bisa dikembalikan.')) {
+                    this.checks = [];
+                    this.saveToLocalStorage();
+                }
+            },
+            resetForm() {
+                this.form = {
+                    ruang: '',
+                    tipe: 'Wifi/AP',
+                    status: 'Baik',
+                    keterangan: ''
+                };
+                this.editMode = false;
+                this.editIndex = null;
+            },
+            saveToLocalStorage() {
+                localStorage.setItem('networkChecks', JSON.stringify(this.checks));
+            }
+        }
+    }).mount('#app');
+</script>
+
+</body>
+</html>
